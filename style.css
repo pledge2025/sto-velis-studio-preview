@@ -206,3 +206,13 @@ h2,h3{line-height:1.25;letter-spacing:-.025em}button{font-weight:650}button.ghos
 @media(max-height:480px) and (min-width:651px){.studio-qr-layout .qr{max-width:72vh!important}.studio-qr-copy h1{font-size:clamp(28px,5vh,55px)}}
 
 
+
+/* Active slide and its private speaking notes form one workspace.
+   The smaller preview gives the facilitator space to read without scrolling past controls. */
+.studio-stage-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,32%);align-items:start;gap:12px}
+.studio-stage-slide{min-width:0}
+.studio-stage-row .presenter-notes{margin:0;display:flex;flex-direction:column;align-items:flex-start;min-height:0;gap:10px;padding:14px;background:#f7f6fa}
+.studio-stage-row .presenter-notes p{font-size:clamp(14px,1.05vw,17px);line-height:1.5;max-height:clamp(110px,30vh,340px);overflow:auto;scrollbar-gutter:stable;overflow-wrap:anywhere;width:100%;min-width:0}
+.studio-stage-row .presenter-notes button{margin-top:2px}
+@media(min-width:851px){.studio-stage-row .presenter-notes{align-self:stretch;box-sizing:border-box}.studio-stage-row .presenter-notes p{flex:1}}
+@media(max-width:850px){.studio-stage-row{grid-template-columns:minmax(0,1fr)}.studio-stage-row .presenter-notes p{max-height:210px}}
