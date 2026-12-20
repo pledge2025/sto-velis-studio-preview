@@ -99,10 +99,16 @@ function B(t,a,cls='',attrs=''){return ctx.btn(t,a,cls,attrs)}
 function state(){return ctx.state()}
 function slot(hash,page,cls=''){return `<div class="studio-slide ${cls}" data-studio-hash="${E(hash)}" data-studio-page="${page}"><span class="studio-placeholder">Učitavanje slajda ${page}…</span></div>`}
 async function hydrate(){for(let el of document.querySelectorAll('[data-studio-hash]')){if(el.dataset.loaded==='1')continue;el.dataset.loaded='1';delete el.dataset.decoded;let hash=el.dataset.studioHash,page=Number(el.dataset.studioPage);try{let deck=await fetchDeck(hash);if(!deck&&ctx.remoteDeck)deck=await ctx.remoteDeck(hash);if(!el.isConnected)continue;if(!deck){el.innerHTML='<div class="studio-empty"><strong>Prezentacija nije na ovom računaru.</strong><p>Odaberi isti PDF ili iste slike kao voditelj.</p><button data-act="studio-load" class="secondary">Otvori prezentaciju</button></div>';continue}let url=await slideURL(deck,page);if(!el.isConnected)continue;let img=document.createElement('img');img.alt='Slajd '+page;img.src=url;await img.decode();if(!el.isConnected)continue;el.replaceChildren(img);el.dataset.decoded='1'}catch(e){if(el.isConnected){el.innerHTML='<div class="studio-empty"><p>'+E(e.message)+'</p><button class="secondary" data-act="studio-load">Ponovo otvori prezentaciju</button></div>'}}}}
-let chromeTimer;
-function wakeChrome(){const bar=document.querySelector('.studio-screen-bar');if(!bar)return;bar.classList.add('is-awake');clearTimeout(chromeTimer);chromeTimer=setTimeout(()=>{if(!bar.contains(document.activeElement)||!document.activeElement?.matches(':focus-visible'))bar.classList.remove('is-awake')},2400)}
-if(typeof document!=='undefined'){for(const event of ['pointermove','pointerdown','focusin'])document.addEventListener(event,wakeChrome,{passive:true});document.addEventListener('focusout',()=>{clearTimeout(chromeTimer);chromeTimer=setTimeout(()=>document.querySelector('.studio-screen-bar')?.classList.remove('is-awake'),2400)})}
-function syncSlots(){if(typeof document.querySelectorAll==='function'){hydrate();const bar=document.querySelector('.studio-screen-bar');if(bar&&!bar.dataset.hadChrome){bar.dataset.hadChrome='1';wakeChrome()}}}
+// Projector chrome belongs to actual user input, never to a DOM render or slide change.
+const CHROME_DELAY=2400, CHROME_EDGE=72;
+let chromeTimer,chromeUntil=0,lastPointer=null;
+function paintChrome(){const bar=document.querySelector('.studio-screen-bar');if(!bar){chromeUntil=0;clearTimeout(chromeTimer);return}bar.classList.toggle('is-awake',Date.now()<chromeUntil)}
+function wakeChrome(){if(!document.querySelector('.studio-screen-bar'))return;chromeUntil=Date.now()+CHROME_DELAY;paintChrome();clearTimeout(chromeTimer);chromeTimer=setTimeout(paintChrome,CHROME_DELAY+20)}
+function pointerChrome(e){const bar=document.querySelector('.studio-screen-bar');const old=lastPointer;lastPointer={x:e.clientX,y:e.clientY};if(!bar)return;const top=bar.getBoundingClientRect().top,edge=Math.max(CHROME_EDGE,bar.getBoundingClientRect().height);if(e.clientY<top||e.clientY>top+edge)return;
+ // Layout changes can emit pointer events at the very same coordinates; ignore these.
+ if(e.type==='pointermove'&&!(old?(old.x!==e.clientX||old.y!==e.clientY):(e.movementX||e.movementY)))return;wakeChrome()}
+if(typeof document!=='undefined'){for(const event of ['pointermove','pointerdown'])document.addEventListener(event,pointerChrome,{passive:true});document.addEventListener('focusin',e=>{const bar=document.querySelector('.studio-screen-bar');if(bar?.contains(e.target)&&e.target.matches?.(':focus-visible'))wakeChrome()})}
+function syncSlots(){if(typeof document.querySelectorAll==='function'){hydrate();paintChrome()}}
 const REPORT_TTL=15000;
 function cursor(s){return s?.studio?{revision:s.studio.revision,idx:s.idx,phase:s.phase,review:s.presentation?.idx??null}:null}
 function sameCursor(a,b){return !!a&&!!b&&a.revision===b.revision&&a.idx===b.idx&&a.phase===b.phase&&(a.review??null)===(b.review??null)}
