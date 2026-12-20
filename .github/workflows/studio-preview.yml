@@ -1,0 +1,70 @@
+name: Studio preview (test only)
+on:
+  workflow_dispatch:
+    inputs:
+      test_url:
+        description: "URL of the NEW Supabase TEST project"
+        required: true
+        type: string
+      publishable_key:
+        description: "TEST publishable key starting sb_publishable_ (never a secret)"
+        required: true
+        type: string
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: studio-preview-pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'pledge2025/sto-velis-studio-preview' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Build test-only static application
+        env:
+          TEST_URL: ${{ inputs.test_url }}
+          TEST_KEY: ${{ inputs.publishable_key }}
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const {validate} = require('./staging-config.js');
+          const config = validate({url:process.env.TEST_URL,key:process.env.TEST_KEY});
+          if (!config.url || !config.key || config.configError) {
+            throw Error('Test URL or publishable key rejected. Do not use the production project or any secret key.');
+          }
+          const files = ["index.html", "style.css", "app.js", "studio.js", "interactions.js", "transport.js", "qr.js", "staging-config.js", "brand-mark.svg", "favicon.svg", "icon-192.png", "icon-512.png", "logo-stacked-white.svg", "logo-stacked.svg", "logo-white.svg", "logo.svg", "manifest.webmanifest", "THIRD-PARTY-NOTICES.txt"];
+          fs.mkdirSync('dist');
+          for (const file of files) fs.copyFileSync(file, 'dist/' + file);
+          fs.writeFileSync('dist/config.js', 'window.STO_CONFIG = ' + JSON.stringify({url:config.url,key:config.key}) + ';\n');
+          const index = fs.readFileSync('dist/index.html','utf8');
+          fs.writeFileSync('dist/index.html',index.replace('<head>','<head><meta name="robots" content="noindex,nofollow">'));
+          fs.writeFileSync('dist/.nojekyll','');
+          console.log('Validated TEST-only config and copied static app.');
+          NODE
+      - name: Install pinned PDF.js and include it in the site
+        run: |
+          node install-pdfjs.cjs
+          cp -a vendor dist/vendor
+          test -f dist/vendor/pdfjs/build/pdf.mjs
+          test -f dist/vendor/pdfjs/build/pdf.worker.mjs
+          test -f dist/vendor/pdfjs/LICENSE
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+      - name: Deploy test preview
+        id: deployment
+        uses: actions/deploy-pages@v4
