@@ -58,6 +58,21 @@
       try{return await raw(path,body,t.access_token);}
       catch(e){if(e.status!==401)throw e;let next=await refresh(expected,t.access_token);return raw(path,body,next.access_token);}
     }
+    // Private Storage uses the same authenticated owner session as RPC.
+    async function storage(method,path,body){
+      if(!['POST','DELETE'].includes(method)||!path.startsWith('/object/'))throw new TransportError('Neispravna Storage komanda.');
+      const expected=owner(read());if(!expected)throw new TransportError('Prijavi se ponovo kao voditelj.',401,'reauth');
+      async function send(t){
+        if(owner(requireSession(expected))!==expected)throw new TransportError('Nalog je promijenjen.',401,'reauth');
+        const binary=body instanceof Blob,headers={'apikey':key,'Authorization':'Bearer '+t.access_token,'Content-Type':binary?'application/octet-stream':'application/json'};
+        if(binary){headers['x-upsert']='false';headers['cache-control']='0'}
+        const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),120000);
+        try{let response;try{response=await fetcher(base+'/storage/v1'+path,{method,headers,body:binary?body:JSON.stringify(body),signal:ac.signal,redirect:'error'})}catch{throw new TransportError('Prenos prezentacije nije potvrđen.',0,'network')}
+          let d=await response.json().catch(()=>null);if(!response.ok)throw new TransportError(d?.message||d?.error||'Storage komanda nije uspjela.',response.status,d?.code||'');return d
+        }finally{clearTimeout(timer)}
+      }
+      let t=await refresh(expected);try{return await send(t)}catch(e){if(e.status!==401)throw e;return send(await refresh(expected,t.access_token))}
+    }
     async function login(email,password){return exclusive(async()=>{const t=normalize(await raw('/auth/v1/token?grant_type=password',{email,password}));write(t);return t;});}
     async function logout(){
       const expected=owner(read());if(!expected){write(null);return;}
@@ -66,7 +81,7 @@
     }
     // Only repeat a ballot, never arbitrary mutations; SQL verifies exact replay.
     async function ballot(path,body){try{return await request(path,body);}catch(e){if(e.code!=='network')throw e;return request(path,body);}}
-    return {request,login,logout,ballot};
+    return {request,login,logout,ballot,storage};
   }
   root.SVTransport={create,TransportError};
   if(typeof module!=='undefined')module.exports=root.SVTransport;
