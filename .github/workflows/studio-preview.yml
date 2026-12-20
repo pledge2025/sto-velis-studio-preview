@@ -45,7 +45,7 @@ jobs:
           if (!config.url || !config.key || config.configError) {
             throw Error('Test URL or publishable key rejected. Do not use the production project or any secret key.');
           }
-          const files = ["index.html", "style.css", "app.js", "studio.js", "interactions.js", "transport.js", "qr.js", "staging-config.js", "brand-mark.svg", "favicon.svg", "icon-192.png", "icon-512.png", "logo-stacked-white.svg", "logo-stacked.svg", "logo-white.svg", "logo.svg", "manifest.webmanifest", "THIRD-PARTY-NOTICES.txt"];
+          const files = ["index.html", "style.css", "app.js", "studio.js", "interactions.js", "transport.js", "cloud-deck.js", "qr.js", "staging-config.js", "brand-mark.svg", "favicon.svg", "icon-192.png", "icon-512.png", "logo-stacked-white.svg", "logo-stacked.svg", "logo-white.svg", "logo.svg", "manifest.webmanifest", "THIRD-PARTY-NOTICES.txt"];
           fs.mkdirSync('dist');
           for (const file of files) fs.copyFileSync(file, 'dist/' + file);
           fs.writeFileSync('dist/config.js', 'window.STO_CONFIG = ' + JSON.stringify({url:config.url,key:config.key}) + ';\n');
